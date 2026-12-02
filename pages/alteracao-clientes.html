@@ -1,0 +1,160 @@
+<style>
+  #view-alteracao-clientes .client-change-shell { display:grid; gap:18px; }
+  #view-alteracao-clientes .client-change-card { background:var(--bg-card); border:1px solid var(--border-color); border-radius:12px; padding:20px; min-width:0; }
+  #view-alteracao-clientes .client-change-title { margin:0 0 6px; font-family:var(--font-title); color:var(--text-main); font-size:1rem; }
+  #view-alteracao-clientes .client-change-help { margin:0 0 18px; color:var(--text-muted); font-size:.78rem; line-height:1.5; }
+  #view-alteracao-clientes .client-change-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  #view-alteracao-clientes .client-change-span { grid-column:1 / -1; }
+  #view-alteracao-clientes .client-change-code { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+  #view-alteracao-clientes .client-change-section { grid-column:1 / -1; margin-top:6px; padding-top:15px; border-top:1px solid var(--border-color); }
+  #view-alteracao-clientes .client-change-section h4 { margin:0 0 12px; color:var(--primary-color); font-family:var(--font-title); font-size:.88rem; }
+  #view-alteracao-clientes .client-change-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+  #view-alteracao-clientes .client-change-option { display:flex; align-items:center; gap:8px; min-height:42px; padding:9px 10px; border:1px solid var(--border-color); border-radius:8px; background:var(--bg-input); cursor:pointer; font-size:.78rem; color:var(--text-main); }
+  #view-alteracao-clientes .client-change-option input { width:16px; height:16px; margin:0; flex:0 0 auto; }
+  #view-alteracao-clientes .client-change-confirm { display:flex; gap:9px; align-items:flex-start; padding:10px 12px; border:1px solid var(--border-color); border-radius:8px; background:rgba(37,99,235,.07); font-size:.78rem; line-height:1.4; }
+  #view-alteracao-clientes .client-change-confirm input { width:16px; height:16px; margin-top:1px; flex:0 0 auto; }
+  #view-alteracao-clientes .client-change-dynamic { display:none; }
+  #view-alteracao-clientes .client-change-dynamic.visible { display:block; }
+  #view-alteracao-clientes .client-change-status { min-height:18px; margin-top:5px; color:var(--text-muted); font-size:.72rem; }
+  #view-alteracao-clientes .client-change-actions { display:flex; justify-content:flex-end; margin-top:18px; }
+  #view-alteracao-clientes .client-change-actions .btn { min-width:220px; }
+  #view-alteracao-clientes .client-change-table-wrap { overflow-x:auto; }
+  #view-alteracao-clientes .client-change-table { width:100%; border-collapse:collapse; min-width:820px; }
+  #view-alteracao-clientes .client-change-table th,
+  #view-alteracao-clientes .client-change-table td { padding:10px 9px; border-bottom:1px solid var(--border-color); text-align:left; vertical-align:top; font-size:.73rem; }
+  #view-alteracao-clientes .client-change-table th { color:var(--text-muted); font-size:.68rem; text-transform:uppercase; letter-spacing:.03em; }
+  #view-alteracao-clientes .client-change-badge { display:inline-flex; align-items:center; padding:4px 8px; border-radius:999px; background:rgba(245,158,11,.14); color:#f59e0b; font-weight:700; white-space:nowrap; }
+  #view-alteracao-clientes .client-change-pagination { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:14px; font-size:.75rem; color:var(--text-muted); }
+  #view-alteracao-clientes input[readonly] { opacity:.82; cursor:not-allowed; }
+  @media (max-width:760px) {
+    #view-alteracao-clientes .client-change-card { padding:14px; }
+    #view-alteracao-clientes .client-change-grid { grid-template-columns:1fr; }
+    #view-alteracao-clientes .client-change-span,
+    #view-alteracao-clientes .client-change-section { grid-column:auto; }
+    #view-alteracao-clientes .client-change-options { grid-template-columns:1fr 1fr; }
+    #view-alteracao-clientes .client-change-actions .btn { width:100%; min-width:0; }
+    #view-alteracao-clientes .client-change-table { min-width:0; }
+    #view-alteracao-clientes .client-change-table thead { display:none; }
+    #view-alteracao-clientes .client-change-table,
+    #view-alteracao-clientes .client-change-table tbody,
+    #view-alteracao-clientes .client-change-table tr,
+    #view-alteracao-clientes .client-change-table td { display:block; width:100%; }
+    #view-alteracao-clientes .client-change-table tr { margin-bottom:12px; padding:10px 12px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-input); }
+    #view-alteracao-clientes .client-change-table td { display:grid; grid-template-columns:105px minmax(0,1fr); gap:8px; padding:6px 0; border:0; overflow-wrap:anywhere; }
+    #view-alteracao-clientes .client-change-table td::before { content:attr(data-label); color:var(--text-muted); font-size:.66rem; font-weight:700; text-transform:uppercase; }
+    #view-alteracao-clientes .client-change-pagination { justify-content:center; }
+  }
+</style>
+
+<div class="client-change-shell">
+  <section class="client-change-card">
+    <h2 class="client-change-title">Solicitar Alteração de Cadastro</h2>
+    <p class="client-change-help">Localize o cliente pelo código, confirme os dados e informe somente o que precisa ser alterado. Esta solicitação não modifica o cadastro original automaticamente.</p>
+
+    <form id="client-change-form" novalidate>
+      <div class="client-change-grid">
+        <div class="form-group">
+          <label for="client-change-unit">Unidade *</label>
+          <select id="client-change-unit" required>
+            <option value="">Selecione...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="client-change-code">Código do Cliente *</label>
+          <div class="client-change-code">
+            <input id="client-change-code" type="text" autocomplete="off" required placeholder="Digite o código cadastrado">
+            <button id="client-change-search" class="btn btn-secondary" type="button">Buscar</button>
+          </div>
+          <div id="client-change-lookup-status" class="client-change-status">O cliente será consultado na base importada do sistema.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="client-change-fantasy">Nome Fantasia *</label>
+          <input id="client-change-fantasy" type="text" required readonly placeholder="Preenchido pela busca">
+        </div>
+        <div class="form-group">
+          <label for="client-change-legal">Razão Social *</label>
+          <input id="client-change-legal" type="text" required readonly placeholder="Preenchida pela busca">
+          <div id="client-change-legal-help" class="client-change-status"></div>
+        </div>
+
+        <label class="client-change-confirm client-change-span">
+          <input id="client-change-confirmed" type="checkbox" required disabled>
+          <span>Confirmo que o código, o nome fantasia e a razão social acima pertencem ao cliente correto.</span>
+        </label>
+
+        <div class="client-change-section">
+          <h4>O que será alterado? *</h4>
+          <div class="client-change-options">
+            <label class="client-change-option"><input id="client-change-type-address" type="checkbox"> Endereço</label>
+            <label class="client-change-option"><input id="client-change-type-cnpj" type="checkbox"> CNPJ</label>
+            <label class="client-change-option"><input id="client-change-type-legal" type="checkbox"> Razão Social</label>
+            <label class="client-change-option"><input id="client-change-type-other" type="checkbox"> Outros</label>
+          </div>
+        </div>
+
+        <div id="client-change-address-wrap" class="form-group client-change-dynamic client-change-span">
+          <label for="client-change-new-address">Novo Endereço *</label>
+          <textarea id="client-change-new-address" rows="3" placeholder="Informe o endereço completo que deverá substituir o atual"></textarea>
+        </div>
+
+        <div id="client-change-cnpj-wrap" class="client-change-dynamic client-change-span">
+          <div class="client-change-grid">
+            <div class="form-group">
+              <label for="client-change-new-cnpj">Novo CNPJ *</label>
+              <input id="client-change-new-cnpj" type="text" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00">
+            </div>
+            <div class="form-group">
+              <label for="client-change-cnpj-file">Anexo do CNPJ (opcional)</label>
+              <input id="client-change-cnpj-file" type="file" accept="application/pdf,image/*,.pdf">
+              <div class="client-change-status">Aceita imagem ou PDF, com até 5 MB.</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="client-change-new-legal-wrap" class="form-group client-change-dynamic client-change-span">
+          <label for="client-change-new-legal">Nova Razão Social *</label>
+          <input id="client-change-new-legal" type="text" maxlength="255" placeholder="Informe a nova razão social completa">
+        </div>
+
+        <div id="client-change-other-wrap" class="form-group client-change-dynamic client-change-span">
+          <label for="client-change-other-description">Outra Alteração *</label>
+          <textarea id="client-change-other-description" rows="3" placeholder="Descreva exatamente o que precisa ser alterado"></textarea>
+        </div>
+
+        <div class="client-change-section">
+          <h4>Formas de Pagamento</h4>
+          <div class="client-change-options" style="grid-template-columns:repeat(2,minmax(0,1fr));">
+            <label class="client-change-option"><input type="radio" name="client-change-payment" value="yes" required> Manter formas atuais</label>
+            <label class="client-change-option"><input type="radio" name="client-change-payment" value="no" required> Informar nova forma</label>
+          </div>
+        </div>
+
+        <div id="client-change-payment-wrap" class="form-group client-change-dynamic client-change-span">
+          <label for="client-change-new-payment">Nova Forma de Pagamento *</label>
+          <textarea id="client-change-new-payment" rows="3" placeholder="Escreva a nova forma de pagamento para este cliente"></textarea>
+        </div>
+      </div>
+
+      <div class="client-change-actions">
+        <button id="client-change-submit" class="btn btn-primary" type="submit">Enviar Solicitação</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="client-change-card">
+    <h2 class="client-change-title">Solicitações de Alteração</h2>
+    <p class="client-change-help">Histórico das solicitações disponíveis para o seu acesso.</p>
+    <div class="client-change-table-wrap">
+      <table class="client-change-table">
+        <thead><tr><th>Data</th><th>Código</th><th>Cliente</th><th>Alterações</th><th>Pagamento</th><th>Solicitante</th><th>Status</th></tr></thead>
+        <tbody id="client-change-list"><tr><td colspan="7">Carregando solicitações...</td></tr></tbody>
+      </table>
+    </div>
+    <div class="client-change-pagination">
+      <button id="client-change-prev" class="btn btn-secondary" type="button">Anterior</button>
+      <span id="client-change-page">Página 1 de 1</span>
+      <button id="client-change-next" class="btn btn-secondary" type="button">Próxima</button>
+    </div>
+  </section>
+</div>

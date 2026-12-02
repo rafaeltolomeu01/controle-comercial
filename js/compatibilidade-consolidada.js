@@ -4414,6 +4414,7 @@
   // Campos que são importados e salvos no banco, mas ficam ocultos na tabela principal.
   // Eles serão usados futuramente sem poluir a tela atual.
   const HIDDEN_FIELDS = [
+    { key: 'razaoSocial', label: 'Razão Social', required: false, hidden: true, aliases: ['razao social', 'razão social', 'nome empresarial', 'denominacao social', 'denominação social', 'company name'] },
     { key: 'cpf', label: 'CPF', required: false, hidden: true, aliases: ['cpf', 'cpf/cnpj', 'cnpj/cpf', 'documento', 'cadastro pessoa fisica', 'cadastro pessoa física'] },
     { key: 'logradouro', label: 'Logradouro', required: false, hidden: true, aliases: ['logradouro', 'tipo logradouro', 'tipo de logradouro'] },
     { key: 'endereco', label: 'Endereço', required: false, hidden: true, aliases: ['endereco', 'endereço', 'rua', 'avenida', 'av', 'logradouro endereco', 'logradouro endereço'] },

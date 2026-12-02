@@ -6999,6 +6999,18 @@ require('./prestacoes-contas')({
   enrichUserWithUnits
 });
 
+// Solicitações de alteração cadastral ficam isoladas do cadastro original do cliente.
+// Este módulo somente registra e lista pedidos; não atualiza clientes automaticamente.
+require('./client-change-requests')({
+  app,
+  db,
+  isAdminUser,
+  getPermittedSellerIds,
+  requireAllowedUnit,
+  getMergedGlobalStoreValue,
+  registrarAuditoriaSistema
+});
+
 // Client ficha route
 const clientesRoutes = require('./routes/clientes');
 app.use(clientesRoutes);

@@ -9,7 +9,7 @@
     'prospect-form', 'expense-form', 'solicitacao-despesas-form',
     'exchange-client-form', 'exchange-item-form', 'exchange-mapper-form',
     'unit-form', 'user-form', 'empresa-create-form', 'company-identity-form',
-    'cc-direct-balance-form'
+    'cc-direct-balance-form', 'client-change-form'
   ]);
   const STORAGE_PREFIX = 'controle_campo_form_draft_v1';
   const saveTimers = new WeakMap();
