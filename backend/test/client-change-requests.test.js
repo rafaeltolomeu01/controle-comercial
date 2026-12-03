@@ -79,3 +79,38 @@ test('importador passa a reconhecer razão social sem poluir a tabela principal'
   assert.match(compatibility, /key: 'razaoSocial', label: 'Razão Social'.*hidden: true/);
   assert.match(compatibility, /const IMPORT_FIELDS = \[\.\.\.VISIBLE_FIELDS, \.\.\.HIDDEN_FIELDS\]/);
 });
+
+test('dossiê destaca alterações e disponibiliza documento do CNPJ', () => {
+  const page = read('pages/alteracao-clientes.html');
+  const script = read('js/client-change-requests-20261202.js');
+  assert.match(page, /id="client-change-dossier-modal"/);
+  assert.match(page, /client-change-dossier-change[\s\S]*color:#ef4444/);
+  assert.match(page, /Foto ou PDF do CNPJ/);
+  assert.match(script, /function openDossier/);
+  assert.match(script, /Abrir foto\/PDF do CNPJ/);
+  assert.match(script, /data-client-change-id/);
+});
+
+test('avaliação é restrita ao patrimônio ou administrador e não altera cadastro original', () => {
+  const route = read('backend/src/client-change-requests.js');
+  assert.match(route, /responsavelequipamentos/);
+  assert.match(route, /responsavelpelopatrimonio/);
+  assert.match(route, /isAdminUser\(user\)/);
+  assert.match(route, /app\.patch\('\/api\/client-change-requests\/:id\/status'/);
+  assert.match(route, /\['Aprovado', 'Reprovado'\]/);
+  assert.match(route, /where\(\{ id: request\.id, empresa_id: request\.empresa_id, status: 'Pendente' \}\)/);
+  assert.doesNotMatch(route, /db\(['"]clients['"]\).*update|app_kv_store.*update/s);
+});
+
+test('somente autor apaga solicitação pendente e exclusão preserva auditoria', () => {
+  const route = read('backend/src/client-change-requests.js');
+  const migration = read('backend/migrations/20261203_add_client_change_review.js');
+  assert.match(route, /Somente quem lançou a solicitação pode apagá-la/);
+  assert.match(route, /Solicitações aprovadas ou reprovadas não podem ser apagadas/);
+  assert.match(route, /deletedAt: now, deletedBy/);
+  assert.match(route, /EXCLUIU_SOLICITACAO_ALTERACAO_CADASTRAL/);
+  assert.match(migration, /reviewedBy/);
+  assert.match(migration, /deletedAt/);
+  const down = migration.slice(migration.indexOf('exports.down'));
+  assert.doesNotMatch(down, /dropTable|dropColumn|\.delete\(|\.del\(/);
+});

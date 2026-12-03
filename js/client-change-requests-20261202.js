@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const state = { root: null, page: 1, pages: 1, lookupToken: 0, clientFound: false };
+  const state = { root: null, page: 1, pages: 1, lookupToken: 0, clientFound: false, currentDossier: null };
 
   function byId(id) { return document.getElementById(id); }
   function escapeHtml(value) {
@@ -133,6 +133,10 @@
     return labels.join(', ') || '-';
   }
 
+  function statusClass(status) {
+    return String(status || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  }
+
   async function openAttachment(url) {
     const target = String(url || '').trim();
     if (!target) return;
@@ -153,6 +157,121 @@
     }
   }
 
+  function closeDossier() {
+    const modal = byId('client-change-dossier-modal');
+    if (modal) modal.classList.remove('open');
+    state.currentDossier = null;
+  }
+
+  function changeBlock(label, value) {
+    return `<div class="client-change-dossier-change"><small>${escapeHtml(label)}</small><strong>${escapeHtml(value || '-')}</strong></div>`;
+  }
+
+  function renderDossier(item) {
+    state.currentDossier = item;
+    const subtitle = byId('client-change-dossier-subtitle');
+    const content = byId('client-change-dossier-content');
+    const actions = byId('client-change-dossier-actions');
+    subtitle.textContent = `${item.id} • ${item.fantasyName || '-'} • Status: ${item.status || 'Pendente'}`;
+
+    const changes = [];
+    if (item.changeAddress) changes.push(changeBlock('Novo endereço', item.newAddress));
+    if (item.changeCnpj) changes.push(changeBlock('Novo CNPJ', item.newCnpj));
+    if (item.changeLegalName) changes.push(changeBlock('Nova razão social', item.newLegalName));
+    if (item.changeOther) changes.push(changeBlock('Outra alteração', item.otherDescription));
+    if (!item.keepCurrentPaymentTerms) changes.push(changeBlock('Nova forma de pagamento', item.newPaymentTerms));
+
+    const attachment = item.changeCnpj
+      ? `<div class="client-change-dossier-card"><h4>Documento do CNPJ</h4><div class="client-change-dossier-fields"><div class="client-change-dossier-field wide"><small>Foto ou PDF enviado</small>${item.cnpjAttachmentUrl ? `<strong>${escapeHtml(item.cnpjAttachmentName || 'Documento anexado')}</strong><button class="btn btn-secondary" id="client-change-dossier-attachment" type="button" style="margin-top:9px;">Abrir foto/PDF do CNPJ</button>` : '<strong>Nenhum arquivo foi anexado nesta solicitação.</strong>'}</div></div></div>`
+      : '';
+    const review = String(item.status) !== 'Pendente'
+      ? `<div class="client-change-dossier-card"><h4>Avaliação</h4><div class="client-change-dossier-fields"><div class="client-change-dossier-field"><small>Resultado</small><strong><span class="client-change-badge ${statusClass(item.status)}">${escapeHtml(item.status)}</span></strong></div><div class="client-change-dossier-field"><small>Avaliado por</small><strong>${escapeHtml(item.reviewerName || '-')}</strong></div><div class="client-change-dossier-field wide"><small>Data e hora da avaliação</small><strong>${escapeHtml(formatDate(item.reviewedAt))}</strong></div></div></div>`
+      : '';
+
+    content.innerHTML = `
+      <div class="client-change-dossier-card">
+        <h4>Identificação da Solicitação</h4>
+        <div class="client-change-dossier-fields">
+          <div class="client-change-dossier-field"><small>Código do cliente</small><strong>${escapeHtml(item.clientCode)}</strong></div>
+          <div class="client-change-dossier-field"><small>Nome fantasia</small><strong>${escapeHtml(item.fantasyName)}</strong></div>
+          <div class="client-change-dossier-field wide"><small>Razão social atual</small><strong>${escapeHtml(item.legalName)}</strong></div>
+          <div class="client-change-dossier-field"><small>Solicitante</small><strong>${escapeHtml(item.sellerName)}</strong></div>
+          <div class="client-change-dossier-field"><small>Data do lançamento</small><strong>${escapeHtml(formatDate(item.created_at))}</strong></div>
+          <div class="client-change-dossier-field"><small>Unidade</small><strong>${escapeHtml(item.unitId)}</strong></div>
+          <div class="client-change-dossier-field"><small>Status</small><strong><span class="client-change-badge ${statusClass(item.status)}">${escapeHtml(item.status || 'Pendente')}</span></strong></div>
+        </div>
+      </div>
+      <div class="client-change-dossier-card">
+        <h4>Informações que devem ser alteradas</h4>
+        <div style="display:grid;gap:10px;padding:13px;">${changes.join('') || '<span style="color:var(--text-muted);">Nenhuma alteração informada.</span>'}</div>
+      </div>
+      <div class="client-change-dossier-card">
+        <h4>Formas de Pagamento</h4>
+        <div class="client-change-dossier-fields"><div class="client-change-dossier-field wide"><small>Decisão do vendedor</small><strong>${item.keepCurrentPaymentTerms ? 'Manter as formas de pagamento atuais' : escapeHtml(item.newPaymentTerms || 'Nova forma informada')}</strong></div></div>
+      </div>
+      ${attachment}
+      ${review}`;
+
+    actions.innerHTML = `
+      ${item.canDelete ? '<button id="client-change-dossier-delete" class="btn client-change-danger" type="button">Apagar solicitação</button>' : ''}
+      ${item.canReview ? '<button id="client-change-dossier-reject" class="btn client-change-danger" type="button">Reprovar</button><button id="client-change-dossier-approve" class="btn client-change-success" type="button">Confirmar alteração feita</button>' : ''}
+      <button id="client-change-dossier-close" class="btn btn-secondary" type="button">Fechar</button>`;
+    byId('client-change-dossier-close').addEventListener('click', closeDossier);
+    if (byId('client-change-dossier-attachment')) byId('client-change-dossier-attachment').addEventListener('click', () => openAttachment(item.cnpjAttachmentUrl));
+    if (byId('client-change-dossier-delete')) byId('client-change-dossier-delete').addEventListener('click', deleteCurrentRequest);
+    if (byId('client-change-dossier-reject')) byId('client-change-dossier-reject').addEventListener('click', () => reviewCurrentRequest('Reprovado'));
+    if (byId('client-change-dossier-approve')) byId('client-change-dossier-approve').addEventListener('click', () => reviewCurrentRequest('Aprovado'));
+  }
+
+  async function openDossier(id) {
+    const modal = byId('client-change-dossier-modal');
+    modal.classList.add('open');
+    byId('client-change-dossier-subtitle').textContent = 'Carregando informações...';
+    byId('client-change-dossier-content').innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-muted);">Carregando dossiê...</div>';
+    byId('client-change-dossier-actions').innerHTML = '<button id="client-change-dossier-close" class="btn btn-secondary" type="button">Fechar</button>';
+    byId('client-change-dossier-close').addEventListener('click', closeDossier);
+    try {
+      const response = await App.fetchFromApi(`/api/client-change-requests/${encodeURIComponent(id)}`);
+      renderDossier(response.request);
+    } catch (err) {
+      byId('client-change-dossier-content').innerHTML = `<div style="padding:24px;color:var(--danger);">${escapeHtml(err.message || 'Não foi possível abrir o dossiê.')}</div>`;
+    }
+  }
+
+  async function reviewCurrentRequest(status) {
+    const item = state.currentDossier;
+    if (!item || !item.canReview) return;
+    const question = status === 'Aprovado'
+      ? 'Confirma que a alteração cadastral foi realizada e pode ser aprovada?'
+      : 'Confirma a reprovação desta solicitação?';
+    if (!window.confirm(question)) return;
+    try {
+      const response = await App.fetchFromApi(`/api/client-change-requests/${encodeURIComponent(item.id)}/status`, {
+        method:'PATCH',
+        body:JSON.stringify({ status })
+      });
+      showToast(status === 'Aprovado' ? 'Alteração marcada como aprovada.' : 'Solicitação reprovada.');
+      renderDossier(response.request);
+      await loadRequests(state.page);
+    } catch (err) {
+      showToast(err.message || 'Não foi possível avaliar a solicitação.', 'error');
+    }
+  }
+
+  async function deleteCurrentRequest() {
+    const item = state.currentDossier;
+    if (!item || !item.canDelete) return;
+    if (!window.confirm('Deseja apagar esta solicitação pendente? Esta ação removerá o item da lista.')) return;
+    try {
+      await App.fetchFromApi(`/api/client-change-requests/${encodeURIComponent(item.id)}`, { method:'DELETE' });
+      showToast('Solicitação pendente apagada.');
+      closeDossier();
+      await loadRequests(state.page);
+    } catch (err) {
+      showToast(err.message || 'Não foi possível apagar a solicitação.', 'error');
+    }
+  }
+
   async function loadRequests(page) {
     const tbody = byId('client-change-list');
     if (!tbody) return;
@@ -163,14 +282,14 @@
       state.page = response && response.pagination ? response.pagination.page : 1;
       state.pages = response && response.pagination ? response.pagination.pages : 1;
       tbody.innerHTML = items.map(item => `
-        <tr>
+        <tr class="client-change-row" data-client-change-id="${escapeHtml(item.id)}" title="Clique para abrir o dossiê">
           <td data-label="Data">${escapeHtml(formatDate(item.created_at))}</td>
           <td data-label="Código">${escapeHtml(item.clientCode)}</td>
           <td data-label="Cliente"><strong>${escapeHtml(item.fantasyName)}</strong><br><span style="color:var(--text-muted)">${escapeHtml(item.legalName)}</span></td>
           <td data-label="Alterações">${escapeHtml(changesLabel(item))}${item.cnpjAttachmentUrl ? `<br><button class="btn btn-secondary" type="button" data-client-change-attachment="${escapeHtml(item.cnpjAttachmentUrl)}" style="margin-top:5px;padding:4px 7px;font-size:.67rem;">Abrir anexo</button>` : ''}</td>
           <td data-label="Pagamento">${item.keepCurrentPaymentTerms ? 'Manter atuais' : escapeHtml(item.newPaymentTerms || 'Nova forma informada')}</td>
           <td data-label="Solicitante">${escapeHtml(item.sellerName)}</td>
-          <td data-label="Status"><span class="client-change-badge">${escapeHtml(item.status || 'Pendente')}</span></td>
+          <td data-label="Status"><span class="client-change-badge ${statusClass(item.status)}">${escapeHtml(item.status || 'Pendente')}</span><br><small style="color:var(--text-muted);">Clique para ver o dossiê</small></td>
         </tr>`).join('') || '<tr><td colspan="7">Nenhuma solicitação cadastrada.</td></tr>';
       byId('client-change-page').textContent = `Página ${state.page} de ${state.pages}`;
       byId('client-change-prev').disabled = state.page <= 1;
@@ -295,7 +414,17 @@
     byId('client-change-next').addEventListener('click', () => loadRequests(Math.min(state.pages, state.page + 1)));
     byId('client-change-list').addEventListener('click', event => {
       const button = event.target.closest('[data-client-change-attachment]');
-      if (button) openAttachment(button.dataset.clientChangeAttachment);
+      if (button) {
+        openAttachment(button.dataset.clientChangeAttachment);
+        return;
+      }
+      const row = event.target.closest('[data-client-change-id]');
+      if (row) openDossier(row.dataset.clientChangeId);
+    });
+    byId('client-change-dossier-x').addEventListener('click', closeDossier);
+    byId('client-change-dossier-close').addEventListener('click', closeDossier);
+    byId('client-change-dossier-modal').addEventListener('click', event => {
+      if (event.target === event.currentTarget) closeDossier();
     });
     populateUnits();
     updateDynamicFields();
@@ -351,5 +480,5 @@
     App.__clientChangePagePatched = true;
   }
 
-  window.ClientChangeRequests = { init, lookupClient, loadRequests, openAttachment };
+  window.ClientChangeRequests = { init, lookupClient, loadRequests, openAttachment, openDossier };
 })();

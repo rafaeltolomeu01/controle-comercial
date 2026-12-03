@@ -40,11 +40,25 @@ function safeAttachmentUrl(value) {
   return '';
 }
 
+function canReviewClientChange(user, isAdminUser) {
+  if (isAdminUser(user)) return true;
+  const role = normalize(user && user.profile);
+  return [
+    'responsavelequipamentos',
+    'responsavelporequipamentos',
+    'responsaveldeequipamentos',
+    'responsavelpatrimonio',
+    'responsavelpelopatrimonio',
+    'gestorequipamentos'
+  ].includes(role);
+}
+
 module.exports = function registerClientChangeRequests({
   app,
   db,
   isAdminUser,
   getPermittedSellerIds,
+  getUserUnitAccess,
   requireAllowedUnit,
   getMergedGlobalStoreValue,
   registrarAuditoriaSistema
@@ -74,15 +88,42 @@ module.exports = function registerClientChangeRequests({
     };
   }
 
+  async function permittedRequest(req, id) {
+    const companyId = String(req.user.empresa_id || '001');
+    const request = await db('client_change_requests')
+      .where({ id: String(id), empresa_id: companyId })
+      .whereNull('deletedAt')
+      .first();
+    if (!request) return null;
+    if (isAdminUser(req.user)) return request;
+    if (canReviewClientChange(req.user, isAdminUser)) {
+      const access = await getUserUnitAccess(req.user, db);
+      return access.allowAll || access.ids.map(String).includes(String(request.unitId)) ? request : null;
+    }
+    const allowedUserIds = (await getPermittedSellerIds(req.user, db)).map(String);
+    return allowedUserIds.includes(String(request.userId)) ? request : null;
+  }
+
+  function responseCapabilities(request, user) {
+    return {
+      canReview: canReviewClientChange(user, isAdminUser) && String(request.status) === 'Pendente',
+      canDelete: String(request.userId) === String(user.id) && String(request.status) === 'Pendente'
+    };
+  }
+
   app.get('/api/client-change-requests', async (req, res) => {
     try {
       const companyId = String(req.user.empresa_id || '001');
       const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
       const limit = Math.min(100, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
-      const allowedUserIds = (await getPermittedSellerIds(req.user, db)).map(String);
-
-      let scoped = db('client_change_requests').where({ empresa_id: companyId });
-      if (!isAdminUser(req.user)) scoped = scoped.whereIn('userId', allowedUserIds);
+      let scoped = db('client_change_requests').where({ empresa_id: companyId }).whereNull('deletedAt');
+      if (!isAdminUser(req.user) && canReviewClientChange(req.user, isAdminUser)) {
+        const access = await getUserUnitAccess(req.user, db);
+        if (!access.allowAll) scoped = scoped.whereIn('unitId', access.ids.map(String));
+      } else if (!isAdminUser(req.user)) {
+        const allowedUserIds = (await getPermittedSellerIds(req.user, db)).map(String);
+        scoped = scoped.whereIn('userId', allowedUserIds);
+      }
 
       const countRow = await scoped.clone().count({ total: '*' }).first();
       const items = await scoped.clone()
@@ -91,7 +132,8 @@ module.exports = function registerClientChangeRequests({
         .offset((page - 1) * limit);
 
       return res.json({
-        items,
+        items: items.map(item => ({ ...item, ...responseCapabilities(item, req.user) })),
+        canReview: canReviewClientChange(req.user, isAdminUser),
         pagination: {
           page,
           limit,
@@ -102,6 +144,17 @@ module.exports = function registerClientChangeRequests({
     } catch (err) {
       console.error('Erro ao listar solicitações de alteração cadastral:', err);
       return res.status(500).json({ error: 'Erro ao carregar solicitações de alteração cadastral.' });
+    }
+  });
+
+  app.get('/api/client-change-requests/:id', async (req, res) => {
+    try {
+      const request = await permittedRequest(req, req.params.id);
+      if (!request) return res.status(404).json({ error: 'Solicitação não encontrada ou sem acesso.' });
+      return res.json({ request: { ...request, ...responseCapabilities(request, req.user) } });
+    } catch (err) {
+      console.error('Erro ao abrir dossiê da alteração cadastral:', err);
+      return res.status(500).json({ error: 'Erro ao abrir o dossiê da alteração cadastral.' });
     }
   });
 
@@ -207,6 +260,88 @@ module.exports = function registerClientChangeRequests({
       console.error('Erro ao registrar solicitação de alteração cadastral:', err);
       const status = Number(err.status) || 500;
       return res.status(status).json({ error: status === 500 ? 'Erro ao registrar solicitação de alteração cadastral.' : err.message });
+    }
+  });
+
+  app.patch('/api/client-change-requests/:id/status', async (req, res) => {
+    try {
+      if (!canReviewClientChange(req.user, isAdminUser)) {
+        return res.status(403).json({ error: 'Somente o responsável pelo patrimônio ou administrador pode avaliar esta solicitação.' });
+      }
+      const request = await permittedRequest(req, req.params.id);
+      if (!request) return res.status(404).json({ error: 'Solicitação não encontrada ou sem acesso.' });
+      if (String(request.status) !== 'Pendente') {
+        return res.status(409).json({ error: 'Esta solicitação já foi avaliada e não pode ser alterada novamente.' });
+      }
+      const status = text(req.body && req.body.status, 30);
+      if (!['Aprovado', 'Reprovado'].includes(status)) {
+        return res.status(400).json({ error: 'Informe se a solicitação foi aprovada ou reprovada.' });
+      }
+
+      const now = new Date().toISOString();
+      const reviewerName = text(req.user.name || req.user.username || req.user.id, 255);
+      const updated = await db('client_change_requests')
+        .where({ id: request.id, empresa_id: request.empresa_id, status: 'Pendente' })
+        .whereNull('deletedAt')
+        .update({
+          status,
+          reviewedBy: String(req.user.id),
+          reviewerName,
+          reviewedAt: now,
+          updated_at: now
+        });
+      if (!updated) return res.status(409).json({ error: 'Esta solicitação já foi avaliada por outro usuário.' });
+
+      const after = { ...request, status, reviewedBy: String(req.user.id), reviewerName, reviewedAt: now, updated_at: now };
+      await registrarAuditoriaSistema(req, {
+        acao: status === 'Aprovado' ? 'APROVOU_ALTERACAO_CADASTRAL_CLIENTE' : 'REPROVOU_ALTERACAO_CADASTRAL_CLIENTE',
+        modulo: 'Alteração de Cadastro de Clientes',
+        registro_id: request.id,
+        detalhes: `${reviewerName} marcou a solicitação ${request.id} como ${status}.`,
+        dados_antes: request,
+        dados_depois: after
+      });
+      return res.json({ success: true, request: { ...after, ...responseCapabilities(after, req.user) } });
+    } catch (err) {
+      console.error('Erro ao avaliar alteração cadastral:', err);
+      return res.status(500).json({ error: 'Erro ao avaliar a solicitação de alteração cadastral.' });
+    }
+  });
+
+  app.delete('/api/client-change-requests/:id', async (req, res) => {
+    try {
+      const companyId = String(req.user.empresa_id || '001');
+      const request = await db('client_change_requests')
+        .where({ id: String(req.params.id), empresa_id: companyId })
+        .whereNull('deletedAt')
+        .first();
+      if (!request) return res.status(404).json({ error: 'Solicitação não encontrada.' });
+      if (String(request.userId) !== String(req.user.id)) {
+        return res.status(403).json({ error: 'Somente quem lançou a solicitação pode apagá-la.' });
+      }
+      if (String(request.status) !== 'Pendente') {
+        return res.status(409).json({ error: 'Solicitações aprovadas ou reprovadas não podem ser apagadas.' });
+      }
+
+      const now = new Date().toISOString();
+      const updated = await db('client_change_requests')
+        .where({ id: request.id, empresa_id: companyId, status: 'Pendente' })
+        .whereNull('deletedAt')
+        .update({ deletedAt: now, deletedBy: String(req.user.id), updated_at: now });
+      if (!updated) return res.status(409).json({ error: 'A solicitação não está mais disponível para exclusão.' });
+
+      await registrarAuditoriaSistema(req, {
+        acao: 'EXCLUIU_SOLICITACAO_ALTERACAO_CADASTRAL',
+        modulo: 'Alteração de Cadastro de Clientes',
+        registro_id: request.id,
+        detalhes: `${req.user.name || req.user.id} apagou a solicitação pendente ${request.id}.`,
+        dados_antes: request,
+        dados_depois: { ...request, deletedAt: now, deletedBy: String(req.user.id) }
+      });
+      return res.json({ success: true, id: request.id });
+    } catch (err) {
+      console.error('Erro ao apagar alteração cadastral:', err);
+      return res.status(500).json({ error: 'Erro ao apagar a solicitação de alteração cadastral.' });
     }
   });
 };

@@ -24,8 +24,32 @@
   #view-alteracao-clientes .client-change-table td { padding:10px 9px; border-bottom:1px solid var(--border-color); text-align:left; vertical-align:top; font-size:.73rem; }
   #view-alteracao-clientes .client-change-table th { color:var(--text-muted); font-size:.68rem; text-transform:uppercase; letter-spacing:.03em; }
   #view-alteracao-clientes .client-change-badge { display:inline-flex; align-items:center; padding:4px 8px; border-radius:999px; background:rgba(245,158,11,.14); color:#f59e0b; font-weight:700; white-space:nowrap; }
+  #view-alteracao-clientes .client-change-badge.aprovado { background:rgba(16,185,129,.14); color:#10b981; }
+  #view-alteracao-clientes .client-change-badge.reprovado { background:rgba(239,68,68,.14); color:#ef4444; }
+  #view-alteracao-clientes .client-change-row { cursor:pointer; }
+  #view-alteracao-clientes .client-change-row:hover { background:rgba(37,99,235,.07); }
   #view-alteracao-clientes .client-change-pagination { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:14px; font-size:.75rem; color:var(--text-muted); }
   #view-alteracao-clientes input[readonly] { opacity:.82; cursor:not-allowed; }
+  .client-change-modal { display:none; position:fixed; inset:0; z-index:2600; padding:20px; background:rgba(0,0,0,.72); align-items:center; justify-content:center; }
+  .client-change-modal.open { display:flex; }
+  .client-change-dossier { width:min(900px,100%); max-height:92vh; overflow:auto; background:var(--bg-card); border:1px solid var(--border-color); border-radius:14px; box-shadow:0 24px 70px rgba(0,0,0,.45); }
+  .client-change-dossier-head { position:sticky; top:0; z-index:2; display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:18px 20px; background:var(--bg-card); border-bottom:1px solid var(--border-color); }
+  .client-change-dossier-head h3 { margin:0 0 5px; color:var(--primary-color); font-family:var(--font-title); font-size:1.05rem; }
+  .client-change-dossier-head p { margin:0; color:var(--text-muted); font-size:.75rem; }
+  .client-change-dossier-close { border:0; background:transparent; color:var(--text-muted); font-size:1.7rem; line-height:1; cursor:pointer; }
+  .client-change-dossier-body { padding:18px 20px; display:grid; gap:14px; }
+  .client-change-dossier-card { border:1px solid var(--border-color); border-radius:10px; overflow:hidden; }
+  .client-change-dossier-card h4 { margin:0; padding:10px 12px; background:rgba(37,99,235,.09); color:var(--primary-color); font-family:var(--font-title); font-size:.82rem; }
+  .client-change-dossier-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 18px; padding:13px; }
+  .client-change-dossier-field small { display:block; margin-bottom:4px; color:var(--text-muted); font-size:.65rem; font-weight:700; text-transform:uppercase; }
+  .client-change-dossier-field strong { display:block; color:var(--text-main); font-size:.82rem; overflow-wrap:anywhere; }
+  .client-change-dossier-field.wide { grid-column:1 / -1; }
+  .client-change-dossier-change { border-left:4px solid #ef4444; background:rgba(239,68,68,.07); padding:10px 12px; border-radius:7px; }
+  .client-change-dossier-change small { display:block; color:#fca5a5; font-weight:800; font-size:.68rem; text-transform:uppercase; }
+  .client-change-dossier-change strong { display:block; margin-top:4px; color:#ef4444; font-size:.9rem; font-weight:900; overflow-wrap:anywhere; }
+  .client-change-dossier-actions { display:flex; justify-content:flex-end; gap:9px; flex-wrap:wrap; padding:14px 20px 18px; border-top:1px solid var(--border-color); }
+  .client-change-danger { background:#dc2626!important; color:#fff!important; border-color:#dc2626!important; }
+  .client-change-success { background:#059669!important; color:#fff!important; border-color:#059669!important; }
   @media (max-width:760px) {
     #view-alteracao-clientes .client-change-card { padding:14px; }
     #view-alteracao-clientes .client-change-grid { grid-template-columns:1fr; }
@@ -43,6 +67,13 @@
     #view-alteracao-clientes .client-change-table td { display:grid; grid-template-columns:105px minmax(0,1fr); gap:8px; padding:6px 0; border:0; overflow-wrap:anywhere; }
     #view-alteracao-clientes .client-change-table td::before { content:attr(data-label); color:var(--text-muted); font-size:.66rem; font-weight:700; text-transform:uppercase; }
     #view-alteracao-clientes .client-change-pagination { justify-content:center; }
+    .client-change-modal { padding:7px; }
+    .client-change-dossier { max-height:96vh; border-radius:11px; }
+    .client-change-dossier-head,.client-change-dossier-body { padding:13px; }
+    .client-change-dossier-fields { grid-template-columns:1fr; }
+    .client-change-dossier-field.wide { grid-column:auto; }
+    .client-change-dossier-actions { display:grid; grid-template-columns:1fr; padding:12px 13px 15px; }
+    .client-change-dossier-actions .btn { width:100%; }
   }
 </style>
 
@@ -105,9 +136,9 @@
               <input id="client-change-new-cnpj" type="text" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00">
             </div>
             <div class="form-group">
-              <label for="client-change-cnpj-file">Anexo do CNPJ (opcional)</label>
+              <label for="client-change-cnpj-file">Foto ou PDF do CNPJ (opcional)</label>
               <input id="client-change-cnpj-file" type="file" accept="application/pdf,image/*,.pdf">
-              <div class="client-change-status">Aceita imagem ou PDF, com até 5 MB.</div>
+              <div class="client-change-status">O arquivo ficará disponível no dossiê da solicitação. Aceita imagem ou PDF, com até 5 MB.</div>
             </div>
           </div>
         </div>
@@ -157,4 +188,20 @@
       <button id="client-change-next" class="btn btn-secondary" type="button">Próxima</button>
     </div>
   </section>
+</div>
+
+<div id="client-change-dossier-modal" class="client-change-modal" role="dialog" aria-modal="true" aria-labelledby="client-change-dossier-title">
+  <div class="client-change-dossier">
+    <div class="client-change-dossier-head">
+      <div>
+        <h3 id="client-change-dossier-title">Dossiê da Alteração</h3>
+        <p id="client-change-dossier-subtitle">Carregando informações...</p>
+      </div>
+      <button id="client-change-dossier-x" class="client-change-dossier-close" type="button" aria-label="Fechar">×</button>
+    </div>
+    <div id="client-change-dossier-content" class="client-change-dossier-body"></div>
+    <div id="client-change-dossier-actions" class="client-change-dossier-actions">
+      <button id="client-change-dossier-close" class="btn btn-secondary" type="button">Fechar</button>
+    </div>
+  </div>
 </div>

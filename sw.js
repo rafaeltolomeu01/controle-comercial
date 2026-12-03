@@ -1,4 +1,4 @@
-const CACHE_VERSION = '20261202-13-alteracao-cadastro-clientes';
+const CACHE_VERSION = '20261203-14-avaliacao-alteracao-clientes';
 
 self.addEventListener('install', event => {
   self.skipWaiting();

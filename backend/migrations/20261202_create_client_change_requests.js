@@ -25,6 +25,11 @@ exports.up = async function up(knex) {
     table.string('cnpjAttachmentName').nullable();
     table.string('cnpjAttachmentMime').nullable();
     table.string('status').notNullable().defaultTo('Pendente');
+    table.string('reviewedBy').nullable();
+    table.string('reviewerName').nullable();
+    table.timestamp('reviewedAt').nullable();
+    table.string('deletedBy').nullable();
+    table.timestamp('deletedAt').nullable();
     table.timestamp('created_at').defaultTo(knex.fn.now());
     table.timestamp('updated_at').defaultTo(knex.fn.now());
     table.index(['empresa_id', 'created_at'], 'client_change_company_created_idx');

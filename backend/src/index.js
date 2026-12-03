@@ -7006,6 +7006,7 @@ require('./client-change-requests')({
   db,
   isAdminUser,
   getPermittedSellerIds,
+  getUserUnitAccess,
   requireAllowedUnit,
   getMergedGlobalStoreValue,
   registrarAuditoriaSistema

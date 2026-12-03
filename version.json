@@ -1,7 +1,7 @@
 {
-  "version": "20261202.13",
-  "updatedAt": "2026-12-02T00:00:00-03:00",
-  "description": "Solicitacoes separadas de alteracao cadastral de clientes",
-  "build": "20261202-13-alteracao-cadastro-clientes",
-  "buildDate": "2026-12-02T00:00:00-03:00"
+  "version": "20261203.14",
+  "updatedAt": "2026-12-03T00:00:00-03:00",
+  "description": "Dossie, avaliacao e exclusao controlada das alteracoes cadastrais",
+  "build": "20261203-14-avaliacao-alteracao-clientes",
+  "buildDate": "2026-12-03T00:00:00-03:00"
 }
