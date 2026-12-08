@@ -1424,8 +1424,25 @@ const App = {
 
         // Atualiza o cache local somente depois da confirmacao do servidor e
         // sem disparar uma segunda requisicao concorrente com os mesmos dados.
-        if (!Store.saveClientsLocal || !Store.saveClientsLocal(clients)) {
-          throw new Error('O cadastro foi salvo no banco, mas o navegador nao conseguiu atualizar a copia local. Recarregue a pagina.');
+        // O banco ja confirmou o cadastro. Se o navegador nao conseguir gravar a
+        // copia local (memoria do navegador cheia, comum no iPhone), isso nao
+        // pode virar erro: o cadastro ja esta na nuvem e a lista e recarregada
+        // do servidor na proxima sincronizacao.
+        let localCopyOk = false;
+        try { localCopyOk = !!(Store.saveClientsLocal && Store.saveClientsLocal(clients)); } catch (_) { localCopyOk = false; }
+        if (!localCopyOk) {
+          console.warn('Cadastro salvo no banco; a copia local do navegador nao foi atualizada (armazenamento cheio).');
+          try {
+            const globalKey = 'controle_campo_db_global_clients';
+            const globalList = JSON.parse(localStorage.getItem(globalKey) || '[]');
+            if (Array.isArray(globalList)) {
+              globalList.push(newClient);
+              localStorage.setItem(globalKey, JSON.stringify(globalList));
+            }
+          } catch (_) {}
+          setTimeout(() => {
+            try { if (Store.syncAllFromBackend) Store.syncAllFromBackend({ forceRemote: true }).then(() => this.refreshAllLists()).catch(() => {}); } catch (_) {}
+          }, 500);
         }
         this.refreshAllLists();
         clientForm.reset();
