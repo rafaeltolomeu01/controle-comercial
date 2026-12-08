@@ -6863,12 +6863,29 @@
   }
 
   function writeJson(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (_) { return false; }
+  }
+
+  // Quando a memoria do navegador esta cheia (comum no iPhone), a lista de
+  // clientes nao conseguia ser gravada e a tela ficava mostrando uma copia
+  // antiga: cadastros novos e clientes de outros vendedores nao apareciam.
+  // Agora a lista mais recente fica tambem em memoria enquanto a pagina
+  // estiver aberta, e copias antigas duplicadas por usuario sao liberadas.
+  let memoryGlobalClients = null;
+
+  function freeLegacyClientCopies() {
+    const toRemove = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(DATA_PREFIX) && key.endsWith('_clients') && key !== GLOBAL_CLIENTS_KEY) toRemove.push(key);
+    }
+    toRemove.forEach(key => { try { localStorage.removeItem(key); } catch (_) {} });
+    return toRemove.length;
   }
 
   function collectLocalClients() {
     const lists = [];
-    const global = readJson(GLOBAL_CLIENTS_KEY, []);
+    const global = memoryGlobalClients || readJson(GLOBAL_CLIENTS_KEY, []);
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
       if (!key || !key.startsWith(DATA_PREFIX) || !key.endsWith('_clients') || key === GLOBAL_CLIENTS_KEY) continue;
@@ -6881,7 +6898,10 @@
 
   function saveGlobalClients(list) {
     const clean = mergeLists(list || []);
-    writeJson(GLOBAL_CLIENTS_KEY, clean);
+    let ok = writeJson(GLOBAL_CLIENTS_KEY, clean);
+    if (!ok && freeLegacyClientCopies()) ok = writeJson(GLOBAL_CLIENTS_KEY, clean);
+    memoryGlobalClients = ok ? null : clean;
+    if (!ok) console.warn('Memoria do navegador cheia: lista de clientes mantida apenas em memoria nesta sessao.');
     return clean;
   }
 
