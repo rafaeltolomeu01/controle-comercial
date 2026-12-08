@@ -1413,9 +1413,13 @@ const App = {
         if (!Store.backendRequest || !Store.getToken || !Store.getToken()) {
           throw new Error('Sessao sem conexao com o banco. Entre novamente e tente salvar.');
         }
+        // Envia somente o cadastro novo. O servidor ja mescla com a lista
+        // existente; mandar a lista inteira do aparelho fazia o envio ser
+        // recusado (conflito 409) quando o cache local tinha algum cliente com
+        // vendedor desatualizado, caso comum no perfil Supervisor.
         await Store.backendRequest('/api/store/clients', {
           method: 'POST',
-          body: JSON.stringify({ data: clients })
+          body: JSON.stringify({ data: [newClient] })
         });
 
         // Atualiza o cache local somente depois da confirmacao do servidor e

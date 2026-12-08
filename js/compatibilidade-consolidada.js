@@ -6951,7 +6951,11 @@
         if (this.backendRequest && this.getToken && this.getToken()) {
           const response = await this.backendRequest('/api/store/clients');
           const remote = response && Array.isArray(response.data) ? response.data : [];
-          const merged = mergeLists(remote, localBefore);
+          // A versao do servidor vence para clientes que existem nos dois lados;
+          // so cadastros que existem apenas no aparelho sao preservados. Antes o
+          // cache local vencia e mantinha vendedor desatualizado, o que fazia o
+          // servidor recusar os envios seguintes com conflito de identificador.
+          const merged = mergeLists(localBefore, remote);
           saveGlobalClients(merged);
           if (localBefore.length && merged.length >= remote.length && merged.length !== remote.length && this.saveToBackend) {
             this.saveToBackend('clients', merged);
@@ -7193,16 +7197,16 @@
     if (window.Store && Store.saveClients) Store.saveClients(list);
   }
 
-  async function saveClientsRemote(list){
-    saveClientsLocal(list);
-    if (window.Store && Store.backendRequest && Store.getToken && Store.getToken()) {
-      try {
-        await Store.backendRequest('/api/store/clients', { method:'POST', body: JSON.stringify({ data:list }) });
-      } catch (err) {
-        console.warn('Cadastro atualizado localmente; falha temporária ao sincronizar no banco:', err.message || err);
-        throw err;
-      }
+  async function saveClientsRemote(list, changedItems){
+    // Confirma primeiro no servidor e so depois grava a copia local. Antes a
+    // copia local era gravada antes do envio: se o servidor recusasse, o
+    // cadastro ficava no aparelho como reenviado, mas nao chegava ao aprovador.
+    if (!(window.Store && Store.backendRequest && Store.getToken && Store.getToken())) {
+      throw new Error('Sessao sem conexao com o banco. Entre novamente e tente salvar.');
     }
+    const payload = Array.isArray(changedItems) && changedItems.length ? changedItems : list;
+    await Store.backendRequest('/api/store/clients', { method:'POST', body: JSON.stringify({ data: payload }) });
+    saveClientsLocal(list);
   }
 
   function showToast(msg, type){
@@ -7497,7 +7501,7 @@
         updated.classification = scoring.classification;
       }
       clients[idx] = updated;
-      await saveClientsRemote(clients);
+      await saveClientsRemote(clients, [updated]);
       form.reset();
       clearCorrectionMode();
       document.getElementById('client-form-container')?.classList.add('hidden');

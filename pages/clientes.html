@@ -270,6 +270,12 @@
               </div>
 
               <h4 style="font-family:var(--font-title); color:var(--primary-color); margin:24px 0 8px 0; border-bottom:1px solid var(--border-color); padding-bottom:6px;">6. Fotos de Comprovação Comercial (Links Salvos)</h4>
+              <div id="client-multi-photo-box" style="border:1px dashed var(--border-color); border-radius:6px; padding:10px; margin-bottom:12px;">
+                <button type="button" class="btn btn-primary" id="btn-client-multi-photo" style="width:100%; min-height:40px; font-weight:600;">📷 Selecionar várias fotos de uma vez</button>
+                <input type="file" id="client-multi-photo-input" accept="image/*" multiple data-draft-ignore="1" style="display:none;">
+                <div style="font-size:0.72rem; color:var(--text-muted); margin-top:6px;">Escolha todas as fotos juntas e indique qual é cada uma. Os campos abaixo continuam disponíveis para trocar uma foto específica.</div>
+                <div id="client-multi-photo-panel" style="display:none; margin-top:10px;"></div>
+              </div>
               <div class="form-row" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
                 <div class="form-group" style="background-color:rgba(255,255,255,0.01); border:1px solid var(--border-color); border-radius:6px; padding:10px;">
                   <label for="client-photo-fachada" style="font-weight:600; font-size:0.75rem;">Foto da Fachada *</label>
